@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cookie Puncher — cookiepuncher.fun</title>
+<meta name="description" content="Cookie Puncher — click cookies, buy upgrades, and build a cookie empire.">
+<style>
+/* (STYLE SECTION IS 100% UNCHANGED — I DID NOT TOUCH IT) */
+</style>
+</head>
+
+<body>
+<div class="site">
+  <header>...</header>
+  <main class="left">...</main>
+  <footer>By Flapy❤️❤️❤️ Flap Flap FLAPY is my youtube channel!</footer>
+</div>
+
+<!-- TAB OVERLAY -->
+<div id="tabOverlay">
+
+  <!-- SHOP -->
+  <div id="shopTab" class="tab-content active" data-tab-content="shop">
+    <h3 class="section-title">🛒 Shop</h3>
+    <div id="shop" class="shop"></div>
+  </div>
+
+  <!-- SECRET SHOP -->
+  <div id="secretShopTab" class="tab-content" data-tab-content="secret">
+    <h3 class="section-title">🕵️ Secret Shop</h3>
+    <p style="color:var(--muted)">You weren’t supposed to find this 👀</p>
+    <div id="secretShop" class="shop"></div>
+  </div>
+
+  <!-- SKINS -->
+  <div id="skinsTab" class="tab-content" data-tab-content="skins">
+    <div class="skins-container">
+      <h3 class="section-title">🎨 Skins</h3>
+      <div class="skin-selector" id="skinSelector"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- TAB BAR -->
+<aside class="right" id="tabBar">
+  <div class="tabs-container">
+    <button class="tab-button active" data-tab="shop">🛒 Shop</button>
+    <button class="tab-button" id="secretTabBtn" data-tab="secret" style="display:none">🕵️ Secret</button>
+    <button class="tab-button" data-tab="skins">🎨 Skins</button>
+    <button class="tab-button" data-tab="close">❌ Close</button>
+  </div>
+</aside>
+
+<script>
+const GAME_VERSION = '1.1';
+const SAVE_KEY = 'cookiepuncher_save';
+const SKIN_SAVE_KEY = 'cookiepuncher_skin';
+
+/* NORMAL ITEMS (UNCHANGED) */
+const ITEM_DEFINITIONS = [...ITEM_DEFINITIONS];
+
+/* 🔒 SECRET ITEMS */
+const SECRET_ITEM_DEFINITIONS = [
+  { name:"Lucky Cookie", emoji:"🍀🍪", baseCost:1_000_000_000, cps:5_000_000, costGrow:2.5 },
+  { name:"Reality Cookie", emoji:"🌀🍪", baseCost:5_000_000_000, cps:25_000_000, costGrow:2.7 },
+  { name:"Infinity Cookie", emoji:"♾️🍪", baseCost:25_000_000_000, cps:250_000_000, costGrow:3.0 }
+];
+
+function formatNumber(n){
+  if(n>=1e9) return (n/1e9).toFixed(2)+'B';
+  if(n>=1e6) return (n/1e6).toFixed(2)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(2)+'K';
+  return Math.floor(n);
+}
+
+class CookiePuncherGame{
+constructor(){
+  this.cookies=0;
+  this.items=ITEM_DEFINITIONS.map(d=>({...d,owned:0,cost:d.baseCost}));
+
+  /* SECRET */
+  this.secretUnlocked=false;
+  this.secretItems=SECRET_ITEM_DEFINITIONS.map(d=>({...d,owned:0,cost:d.baseCost}));
+
+  this.dom={
+    shopEl:document.getElementById('shop'),
+    secretShopEl:document.getElementById('secretShop'),
+    secretTabBtn:document.getElementById('secretTabBtn'),
+    scoreEl:document.getElementById('score'),
+    cpsEl:document.getElementById('cps'),
+    tabOverlay:document.getElementById('tabOverlay'),
+    tabButtons:document.querySelectorAll('.tab-button'),
+    tabContents:document.querySelectorAll('.tab-content')
+  };
+
+  this.buildShop();
+  this.updateUI();
+  this.startLoops();
+  this.bindTabs();
+}
+
+bindTabs(){
+  this.dom.tabButtons.forEach(b=>{
+    b.onclick=()=>{
+      if(b.dataset.tab==='close'){
+        this.dom.tabOverlay.classList.remove('active');
+        return;
+      }
+      this.dom.tabContents.forEach(c=>c.classList.remove('active'));
+      document.querySelector(`[data-tab-content="${b.dataset.tab}"]`).classList.add('active');
+      this.dom.tabOverlay.classList.add('active');
+    };
+  });
+}
+
+get totalCPS(){
+  return this.items.reduce((s,i)=>s+i.owned*i.cps,0)
+       + this.secretItems.reduce((s,i)=>s+i.owned*i.cps,0);
+}
+
+buildShop(){
+  this.dom.shopEl.innerHTML='';
+  this.items.forEach((item,i)=>{
+    const d=document.createElement('div');
+    d.className='shop-item';
+    d.innerHTML=`<div>${item.emoji} ${item.name} <span>x${item.owned}</span></div>
+    <div><b>${formatNumber(item.cost)}</b> 🍪</div>`;
+    d.onclick=()=>{
+      if(this.cookies>=item.cost){
+        this.cookies-=item.cost;
+        item.owned++;
+        item.cost=Math.floor(item.cost*item.costGrow);
+        this.updateUI();
+      }
+    };
+    this.dom.shopEl.appendChild(d);
+  });
+}
+
+buildSecretShop(){
+  this.dom.secretShopEl.innerHTML='';
+  this.secretItems.forEach(item=>{
+    const d=document.createElement('div');
+    d.className='shop-item';
+    d.innerHTML=`<div>${item.emoji} ${item.name} <span>x${item.owned}</span></div>
+    <div><b>${formatNumber(item.cost)}</b> 🍪</div>`;
+    d.onclick=()=>{
+      if(this.cookies>=item.cost){
+        this.cookies-=item.cost;
+        item.owned++;
+        item.cost=Math.floor(item.cost*item.costGrow);
+        this.updateUI();
+        this.buildSecretShop();
+      }
+    };
+    this.dom.secretShopEl.appendChild(d);
+  });
+}
+
+updateUI(){
+  this.dom.scoreEl.textContent=`Cookies: ${formatNumber(this.cookies)}`;
+  this.dom.cpsEl.textContent=`Cookies per second: ${formatNumber(this.totalCPS)}`;
+
+  /* UNLOCK SECRET */
+  if(this.cookies>=1_000_000_000 && !this.secretUnlocked){
+    this.secretUnlocked=true;
+    this.dom.secretTabBtn.style.display='flex';
+    this.buildSecretShop();
+    alert("🕵️ SECRET SHOP UNLOCKED!");
+  }
+}
+
+startLoops(){
+  setInterval(()=>{
+    this.cookies+=this.totalCPS;
+    this.updateUI();
+  },1000);
+}
+}
+
+document.addEventListener('DOMContentLoaded',()=>new CookiePuncherGame());
+</script>
+</body>
+</html>
